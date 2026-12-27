@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/dgcosenza/korvus)](go.mod)
 [![Release](https://img.shields.io/github/v/release/dgcosenza/korvus?color=blue)](https://github.com/dgcosenza/korvus/releases)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18821/badge)](https://www.bestpractices.dev/projects/18821)
 
 **Korvus** is a fast, hardened, 100% open-source MIT CLI tool, `kubectl` plugin, and Prometheus exporter for discovering unused and orphaned Kubernetes resources. Maintained by **Daniel G. Cosenza from FNX Labs**, Korvus is an independent fork of [`yonahd/kor`](https://github.com/yonahd/kor) focused on performance, least-privilege security, operational reliability, and clean open-source governance.
 
