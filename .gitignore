@@ -1,0 +1,13 @@
+.vscode
+.gomodcache
+*.iml
+.idea/
+dist/**
+main.exe
+coverage.txt
+build/
+kor
+!kor/
+*.swp
+main
+hack/exceptions

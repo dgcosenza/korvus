@@ -1,0 +1,10 @@
+{{- if include "korvus.createClusterRole" . }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "korvus.serviceAccountName" . }}-read-resources-clusterrole
+  labels:
+    {{- include "korvus.labels" . | nindent 4 }}
+rules:
+{{- include "korvus.clusterResourceRules" . | nindent 2 }}
+{{- end }}

@@ -1,0 +1,46 @@
+{{- if and ( .Capabilities.APIVersions.Has "monitoring.coreos.com/v1" ) ( .Values.prometheusExporter.serviceMonitor.enabled ) }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  labels:
+    {{- include "korvus.labels" . | nindent 4 }}
+    app: {{ .Values.prometheusExporter.name }}
+    {{- with .Values.prometheusExporter.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  name: {{ .Values.prometheusExporter.name }}
+  namespace: {{ .Values.prometheusExporter.serviceMonitor.namespace | default (include "korvus.namespace" .) }}
+spec:
+  endpoints:
+    - targetPort: 8080
+      {{- if .Values.prometheusExporter.serviceMonitor.interval }}
+      interval: {{ .Values.prometheusExporter.serviceMonitor.interval }}
+      {{- end }}
+      {{- if .Values.prometheusExporter.serviceMonitor.telemetryPath }}
+      path: {{ .Values.prometheusExporter.serviceMonitor.telemetryPath }}
+      {{- end }}
+      {{- if .Values.prometheusExporter.serviceMonitor.timeout }}
+      scrapeTimeout: {{ .Values.prometheusExporter.serviceMonitor.timeout }}
+      {{- end }}
+      {{- with .Values.prometheusExporter.serviceMonitor.metricRelabelings }}
+      metricRelabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.prometheusExporter.serviceMonitor.relabelings }}
+      relabelings:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  jobLabel: {{ .Values.prometheusExporter.name }}
+  namespaceSelector:
+    matchNames:
+      - {{ include "korvus.namespace" . }}
+  selector:
+    matchLabels:
+      app: {{ .Values.prometheusExporter.name }}
+  {{- with .Values.prometheusExporter.serviceMonitor.targetLabels }}
+  targetLabels:
+    {{- range . }}
+    - {{ . }}
+    {{- end }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,35 @@
+{{- if include "korvus.createRole" . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "korvus.serviceAccountName" . }}-read-resources-role-binding
+  namespace: {{ include "korvus.namespace" . }}
+  labels:
+    {{- include "korvus.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "korvus.serviceAccountName" . }}
+    namespace: {{ include "korvus.namespace" . }}
+roleRef:
+  kind: Role
+  name: {{ include "korvus.serviceAccountName" . }}-read-resources-role
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
+{{- if include "korvus.createClusterRole" . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "korvus.serviceAccountName" . }}-read-resources-clusterrolebinding
+  labels:
+    {{- include "korvus.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "korvus.serviceAccountName" . }}
+    namespace: {{ include "korvus.namespace" . }}
+roleRef:
+  kind: ClusterRole
+  name: {{ include "korvus.serviceAccountName" . }}-read-resources-clusterrole
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}

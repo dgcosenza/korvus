@@ -1,0 +1,29 @@
+{{- if .Values.prometheusExporter.enabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.prometheusExporter.name }}
+  namespace: {{ include "korvus.namespace" . }}
+  {{- $annotations := dict
+      "prometheus.io/scrape" "true"
+      "prometheus.io/path" "/metrics"
+      "prometheus.io/port" (.Values.prometheusExporter.service.port | toString) }}
+  {{- range $key, $value := .Values.prometheusExporter.service.annotations }}
+  {{- $_ := set $annotations $key (toString $value) }}
+  {{- end }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "korvus.labels" . | nindent 4 }}
+    app: {{ .Values.prometheusExporter.name }}
+spec:
+  type: {{ .Values.prometheusExporter.service.type }}
+  selector:
+    app: {{ .Values.prometheusExporter.name }}
+  ports:
+    - name: metrics
+      port: {{ .Values.prometheusExporter.service.port }}
+      targetPort: http
+{{- end }}

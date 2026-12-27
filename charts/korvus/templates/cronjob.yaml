@@ -1,0 +1,89 @@
+{{- if .Values.cronJob.enabled -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ include "korvus.namespace" . }}
+  labels:
+    {{- include "korvus.labels" . | nindent 4 }}
+    app: {{ .Release.Name }}
+spec:
+  schedule: {{ .Values.cronJob.schedule | quote }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          {{- with .Values.cronJob.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          labels:
+            {{- include "korvus.labels" . | nindent 12 }}
+          name: {{ .Release.Name }}
+        spec:
+          {{- with .Values.cronJob.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          serviceAccountName: {{ include "korvus.serviceAccountName" . }}
+          automountServiceAccountToken: {{ .Values.cronJob.automountServiceAccountToken }}
+          {{- with .Values.cronJob.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            # trivy:ignore:KSV-0125 Official public Docker Hub repository; override image.repository for private mirrors.
+            - name: {{ .Release.Name }}-container
+              image: "{{ .Values.cronJob.image.repository }}:{{ .Values.cronJob.image.tag | default .Chart.AppVersion }}"
+              imagePullPolicy: {{ .Values.cronJob.imagePullPolicy }}
+              {{- with .Values.cronJob.securityContext }}
+              securityContext:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              {{- with .Values.cronJob.resources }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              command:
+                {{- toYaml .Values.cronJob.command | nindent 16 }}
+              {{- $hasSlackWebhook := ne .Values.cronJob.slackWebhookUrl "" }}
+              {{- $hasSlackToken := and (not $hasSlackWebhook) (ne .Values.cronJob.slackChannel "") (ne .Values.cronJob.slackAuthToken "") }}
+              args:
+                {{- toYaml .Values.cronJob.args | nindent 16 }}
+                {{- if ne .Values.cronJob.namespaced nil }}
+                - --namespaced={{ .Values.cronJob.namespaced }}
+                {{- end }}
+                {{- if $hasSlackToken }}
+                - --slack-channel
+                - {{ .Values.cronJob.slackChannel | quote }}
+                {{- end }}
+              {{- if or $hasSlackWebhook $hasSlackToken .Values.cronJob.env }}
+              env:
+                {{- if $hasSlackWebhook }}
+                - name: SLACK_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Release.Name }}-slack-webhook-url-secret
+                      key: slack-webhook-url
+                {{- else if $hasSlackToken }}
+                - name: SLACK_AUTH_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Release.Name }}-slack-auth-token-secret
+                      key: slack-auth-token
+                {{- end }}
+                {{- with .Values.cronJob.env }}
+                {{- toYaml . | nindent 16 }}
+                {{- end }}
+              {{- end }}
+          restartPolicy: {{ .Values.cronJob.restartPolicy }}
+          {{- with .Values.cronJob.priorityClassName }}
+          priorityClassName: {{ . | quote }}
+          {{- end }}
+  {{- if .Values.cronJob.successfulJobsHistoryLimit }}
+  successfulJobsHistoryLimit: {{ .Values.cronJob.successfulJobsHistoryLimit }}
+  {{- end }}
+  {{- if .Values.cronJob.failedJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.cronJob.failedJobsHistoryLimit }}
+  {{- end }}
+{{- end }}

@@ -1,0 +1,75 @@
+version: 2
+
+project_name: korvus
+
+builds:
+  - id: unix
+    main: ./main.go
+    binary: korvus
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/dgcosenza/korvus/pkg/utils.Version={{.Version}}
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+
+  - id: windows
+    main: ./main.go
+    binary: korvus
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -buildmode=exe
+      - -s -w -X github.com/dgcosenza/korvus/pkg/utils.Version={{.Version}}
+    goos:
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - formats: ["tar.gz"]
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- title .Os }}_
+      {{- if eq .Arch "amd64" }}x86_64
+      {{- else if eq .Arch "386" }}i386
+      {{- else }}{{ .Arch }}{{ end }}
+    format_overrides:
+      - goos: windows
+        formats: ["zip"]
+    files:
+      - README.md
+      - LICENSE
+      - THIRD-PARTY-NOTICES.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+release:
+  github:
+    owner: dgcosenza
+    name: korvus
+
+changelog:
+  use: github-native
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "README"
+      - Merge pull request
+      - Merge branch
+
+snapshot:
+  version_template: "{{ .Version }}"

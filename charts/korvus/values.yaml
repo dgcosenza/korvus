@@ -1,0 +1,195 @@
+# -- Override the target namespace (defaults to release namespace when non-default, otherwise "korvus")
+namespaceOverride: ""
+
+# -- Custom labels to add into metadata
+additionalLabels: {}
+
+cronJob:
+  enabled: false
+  name: korvus
+  schedule: "0 1 * * 1"
+  image:
+    repository: dgcosenza/korvus
+    # -- Image tag (defaults to Chart.appVersion when empty)
+    tag: ""
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  automountServiceAccountToken: true
+  # e.g. ["/korvus"] with args ["configmap", "--include-namespaces", "default,other-ns"]
+  command:
+    - /korvus
+  args:
+    - all
+  # -- Set true/false to explicitly return namespaced/non-namespaced resources
+  namespaced: null
+  slackWebhookUrl: ""
+  slackChannel: ""
+  slackAuthToken: ""
+  restartPolicy: OnFailure
+  podAnnotations: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  priorityClassName: ""
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 2
+  env: []
+
+prometheusExporter:
+  enabled: true
+  name: korvus-exporter
+  # -- Export interval in minutes (defaults to 10 in Korvus when empty)
+  exporterInterval: ""
+  command:
+    - /korvus
+  args:
+    - exporter
+  # -- Set true/false to explicitly return namespaced/non-namespaced resources
+  namespaced: null
+  deployment:
+    image:
+      repository: dgcosenza/korvus
+      # -- Image tag (defaults to Chart.appVersion when empty)
+      tag: ""
+    restartPolicy: Always
+    imagePullPolicy: IfNotPresent
+    imagePullSecrets: []
+    automountServiceAccountToken: true
+    podAnnotations: {}
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+      seccompProfile:
+        type: RuntimeDefault
+    priorityClassName: ""
+    replicaCount: 1
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+      seccompProfile:
+        type: RuntimeDefault
+      capabilities:
+        drop:
+          - ALL
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: http
+      initialDelaySeconds: 10
+      periodSeconds: 30
+      timeoutSeconds: 5
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /readyz
+        port: http
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    extraEnv: []
+
+  service:
+    annotations: {}
+    type: ClusterIP
+    port: 8080
+
+  serviceMonitor:
+    enabled: true
+    # -- Set the namespace the ServiceMonitor should be deployed in (defaults to chart namespace when empty)
+    namespace: ""
+    # -- ServiceMonitor labels
+    labels: {}
+    # -- Set how frequently Prometheus should scrape
+    interval: 30s
+    telemetryPath: /metrics
+    # -- Set timeout for scrape
+    timeout: 10s
+    relabelings: []
+    # -- Set of labels to transfer from the Kubernetes Service onto the target
+    targetLabels: []
+    metricRelabelings: []
+
+serviceAccount:
+  # -- Specifies whether a service account should be created
+  create: true
+  # -- Explicitly mount the ServiceAccount token required for Kubernetes API discovery
+  automountServiceAccountToken: true
+  # -- Annotations to add to the service account
+  annotations: {}
+  # -- The name of the service account to use (defaults to fullname template when empty)
+  name: ""
+
+rbac:
+  # -- Create Role and/or ClusterRole (true, false, "clusterrole", or "role")
+  create: true
+  # -- Opt-in to granting read-only (get, list) access to Secrets for Secret orphan scanning.
+  # -- Disabled by default for least-privilege security; enable with --set rbac.allowSecrets=true when needed.
+  allowSecrets: false
+  # -- Namespace-scoped RBAC rules (verbs default to [get, list] when omitted)
+  namespaceRules:
+    - apiGroups: [""]
+      resources: ["pods", "configmaps", "services", "serviceaccounts", "persistentvolumeclaims"]
+    - apiGroups: ["apps"]
+      resources: ["deployments", "statefulsets", "replicasets", "daemonsets"]
+    - apiGroups: ["networking.k8s.io"]
+      resources: ["ingresses", "networkpolicies"]
+    - apiGroups: ["rbac.authorization.k8s.io"]
+      resources: ["roles", "rolebindings"]
+    - apiGroups: ["autoscaling"]
+      resources: ["horizontalpodautoscalers"]
+    - apiGroups: ["policy"]
+      resources: ["poddisruptionbudgets"]
+    - apiGroups: ["batch"]
+      resources: ["jobs"]
+    - apiGroups: ["discovery.k8s.io"]
+      resources: ["endpointslices"]
+  # -- Cluster-scoped RBAC rules applied only to ClusterRole (verbs default to [get, list] when omitted)
+  clusterRules:
+    - apiGroups: [""]
+      resources: ["namespaces", "persistentvolumes", "nodes"]
+    - apiGroups: ["rbac.authorization.k8s.io"]
+      resources: ["clusterroles", "clusterrolebindings"]
+    - apiGroups: ["storage.k8s.io"]
+      resources: ["storageclasses", "volumeattachments", "csidrivers"]
+    - apiGroups: ["scheduling.k8s.io"]
+      resources: ["priorityclasses"]
+    - apiGroups: ["apiextensions.k8s.io"]
+      resources: ["customresourcedefinitions"]
+  # -- Additional custom RBAC rules appended to Role and ClusterRole
+  extraRules: []

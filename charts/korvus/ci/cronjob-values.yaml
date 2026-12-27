@@ -1,0 +1,6 @@
+namespaceOverride: korvus
+cronJob:
+  enabled: true
+  env:
+    - name: KORVUS_SAMPLE_ENV
+      value: "true"

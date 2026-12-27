@@ -1,0 +1,21 @@
+apiVersion: v2
+name: korvus
+description: Hardened Kubernetes Helm Chart to discover orphaned resources using Korvus
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://github.com/dgcosenza/korvus
+sources:
+  - https://github.com/dgcosenza/korvus
+maintainers:
+  - name: dgcosenza
+    url: https://github.com/dgcosenza/korvus
+annotations:
+  "artifacthub.io/license": MIT
+  "artifacthub.io/links": |
+    - name: Application Source
+      url: https://github.com/dgcosenza/korvus
+    - name: Chart Source
+      url: https://github.com/dgcosenza/korvus/tree/main/charts/korvus
+    - name: Grafana Dashboard
+      url: https://github.com/dgcosenza/korvus/blob/main/grafana/dashboard.json

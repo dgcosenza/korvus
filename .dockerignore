@@ -1,0 +1,27 @@
+# Exclude version control and CI files
+.git
+.github
+.gitignore
+.dockerignore
+.gcloudignore
+
+# Exclude linter, release, and plugin manifests
+.golangci.yaml
+.goreleaser.yml
+.krew.yaml
+
+# Exclude local build artifacts and vendored dependencies
+build/
+dist/
+vendor/
+coverage.txt
+kor
+korvus
+
+# Exclude non-runtime assets and documentation
+charts/
+grafana/
+hack/
+images/
+*.md
+Makefile
