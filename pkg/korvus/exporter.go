@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -207,6 +208,24 @@ func normalizeMetricsPath(path string) string {
 	return trimmed
 }
 
+// ValidateExporterMetricsPath normalizes and validates the HTTP route path used for Prometheus metrics,
+// rejecting paths that conflict with built-in health probes or contain ServeMux pattern metacharacters.
+func ValidateExporterMetricsPath(path string) (string, error) {
+	normalized := normalizeMetricsPath(path)
+	if normalized == "/healthz" || normalized == "/readyz" {
+		return "", fmt.Errorf("invalid --exporter-metrics-path %q: conflicts with built-in probe endpoint", normalized)
+	}
+	if strings.ContainsAny(normalized, "?#{}*") {
+		return "", fmt.Errorf("invalid --exporter-metrics-path %q: contains disallowed URL or ServeMux pattern characters", normalized)
+	}
+	for _, r := range normalized {
+		if unicode.IsSpace(r) || unicode.IsControl(r) {
+			return "", fmt.Errorf("invalid --exporter-metrics-path %q: contains whitespace or control characters", normalized)
+		}
+	}
+	return normalized, nil
+}
+
 func withSecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -331,28 +350,35 @@ func runExporterWithListener(
 		scrapeTimeout = defaultExporterScrapeTimeout
 	}
 
+	metricsPath, err := ValidateExporterMetricsPath(opts.ExporterMetricsPath)
+	if err != nil {
+		return err
+	}
+
 	collector := newExporterCollector()
 	registry := prometheus.NewRegistry()
 	registry.MustRegister(collector)
 
-	metricsPath := normalizeMetricsPath(opts.ExporterMetricsPath)
 	mux := newExporterMux(collector, registry, metricsPath)
 	server := newExporterHTTPServer(ln.Addr().String(), mux)
+
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
 
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		runExporterScrape(ctx, scrapeTimeout, collector, filterOptions, clientset, apiExtClient, dynamicClient, opts, resourceList)
+		runExporterScrape(runCtx, scrapeTimeout, collector, filterOptions, clientset, apiExtClient, dynamicClient, opts, resourceList)
 
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for {
 			select {
-			case <-ctx.Done():
+			case <-runCtx.Done():
 				return
 			case <-ticker.C:
-				runExporterScrape(ctx, scrapeTimeout, collector, filterOptions, clientset, apiExtClient, dynamicClient, opts, resourceList)
+				runExporterScrape(runCtx, scrapeTimeout, collector, filterOptions, clientset, apiExtClient, dynamicClient, opts, resourceList)
 			}
 		}
 	}()
@@ -370,6 +396,7 @@ func runExporterWithListener(
 	var serveErr error
 	select {
 	case <-ctx.Done():
+		cancelRun()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), exporterShutdownGracePeriod)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {
@@ -379,6 +406,7 @@ func runExporterWithListener(
 			serveErr = err
 		}
 	case err := <-serverErrCh:
+		cancelRun()
 		serveErr = err
 	}
 
@@ -398,6 +426,10 @@ func Exporter(
 ) error {
 	if opts.DeleteFlag {
 		return errors.New("cannot use --delete in exporter mode")
+	}
+
+	if _, err := ValidateExporterMetricsPath(opts.ExporterMetricsPath); err != nil {
+		return err
 	}
 
 	interval, err := parseExporterInterval(opts.ExporterInterval)

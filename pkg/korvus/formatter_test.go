@@ -330,3 +330,25 @@ func TestUnusedResourceFormatterUnsupportedFormat(t *testing.T) {
 		t.Errorf("Expected unsupported format error, got %v", err)
 	}
 }
+
+func TestFormatOutputSanitizesANSIAndControlSequencesInTable(t *testing.T) {
+	resources := map[string]map[string][]ResourceInfo{
+		"default": {
+			"Job": {
+				{
+					Name:   "job-\x1b[31mred\x1b[0m",
+					Reason: "Job failed:\x1b]0;pwned\x07\r\nline2",
+				},
+			},
+		},
+	}
+
+	buf := FormatOutput(resources, common.Opts{GroupBy: "namespace", ShowReason: true})
+	out := buf.String()
+	if strings.Contains(out, "\x1b") || strings.Contains(out, "\x07") || strings.Contains(out, "\r") {
+		t.Fatalf("table output must strip ANSI and control bytes, got %q", out)
+	}
+	if !strings.Contains(out, "job-red") || !strings.Contains(out, "Job failed:") {
+		t.Fatalf("table output lost printable content: %q", out)
+	}
+}

@@ -141,6 +141,18 @@ func TestValidateGlobalFlags(t *testing.T) {
 			mutate:  func() { opts.DeleteFlag = true },
 			wantErr: true,
 		},
+		{
+			name:    "conflicting exporter metrics path rejected",
+			cmd:     exporterCmd,
+			mutate:  func() { opts.ExporterMetricsPath = "/healthz" },
+			wantErr: true,
+		},
+		{
+			name:    "malformed exporter metrics path rejected",
+			cmd:     exporterCmd,
+			mutate:  func() { opts.ExporterMetricsPath = "/metrics/{wild}" },
+			wantErr: true,
+		},
 	}
 
 	for _, tc := range tests {

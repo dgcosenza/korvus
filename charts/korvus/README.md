@@ -45,7 +45,7 @@ helm upgrade --install korvus ./charts/korvus \
 | `namespaceOverride` | string | `""` | Override target namespace (defaults to release namespace when non-default, otherwise `"korvus"`) |
 | `cronJob.args` | list | `["all"]` | Arguments passed to the CronJob container |
 | `cronJob.automountServiceAccountToken` | bool | `true` | Mount the ServiceAccount token for Kubernetes API discovery |
-| `cronJob.command` | list | `["/korvus"]` | Command for the CronJob container |
+| `cronJob.command` | list | `["korvus"]` | Command for the CronJob container |
 | `cronJob.enabled` | bool | `false` | Deploy Korvus as a scheduled CronJob |
 | `cronJob.env` | list | `[]` | Extra environment variables for the CronJob container |
 | `cronJob.failedJobsHistoryLimit` | int | `2` | Number of failed Jobs to keep |
@@ -67,7 +67,7 @@ helm upgrade --install korvus ./charts/korvus \
 | `cronJob.slackWebhookUrl` | string | `""` | Slack incoming webhook URL |
 | `cronJob.successfulJobsHistoryLimit` | int | `3` | Number of successful Jobs to keep |
 | `prometheusExporter.args` | list | `["exporter"]` | Arguments passed to the exporter container |
-| `prometheusExporter.command` | list | `["/korvus"]` | Command for the exporter container |
+| `prometheusExporter.command` | list | `["korvus"]` | Command for the exporter container |
 | `prometheusExporter.deployment.affinity` | object | `{}` | Pod affinity rules |
 | `prometheusExporter.deployment.automountServiceAccountToken` | bool | `true` | Mount the ServiceAccount token for Kubernetes API discovery |
 | `prometheusExporter.deployment.extraEnv` | list | `[]` | Extra environment variables for the exporter container |

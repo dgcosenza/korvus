@@ -15,9 +15,9 @@ cronJob:
   imagePullPolicy: IfNotPresent
   imagePullSecrets: []
   automountServiceAccountToken: true
-  # e.g. ["/korvus"] with args ["configmap", "--include-namespaces", "default,other-ns"]
+  # e.g. ["korvus"] with args ["configmap", "--include-namespaces", "default,other-ns"]
   command:
-    - /korvus
+    - korvus
   args:
     - all
   # -- Set true/false to explicitly return namespaced/non-namespaced resources
@@ -62,7 +62,7 @@ prometheusExporter:
   # -- Export interval in minutes (defaults to 10 in Korvus when empty)
   exporterInterval: ""
   command:
-    - /korvus
+    - korvus
   args:
     - exporter
   # -- Set true/false to explicitly return namespaced/non-namespaced resources
