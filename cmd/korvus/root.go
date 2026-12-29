@@ -87,6 +87,7 @@ var rootCmd = &cobra.Command{
 			Kubeconfig: kubeconfig,
 			QPS:        kubeQPS,
 			Burst:      kubeBurst,
+			Timeout:    scanTimeout,
 		})
 		if err != nil {
 			return err
@@ -158,8 +159,13 @@ func validateGlobalFlags(cmd *cobra.Command) error {
 		}
 	}
 
-	if cmd != nil && cmd.Name() == "exporter" && opts.DeleteFlag {
-		return fmt.Errorf("cannot use --delete in exporter mode")
+	if cmd != nil && cmd.Name() == "exporter" {
+		if opts.DeleteFlag {
+			return fmt.Errorf("cannot use --delete in exporter mode")
+		}
+		if _, err := korvus.ValidateExporterMetricsPath(opts.ExporterMetricsPath); err != nil {
+			return err
+		}
 	}
 
 	return nil

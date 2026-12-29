@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/olekukonko/tablewriter"
 	"github.com/olekukonko/tablewriter/tw"
@@ -39,10 +41,36 @@ func setTableHeader(table *tablewriter.Table, header []string) {
 	table.Header(headerArgs...)
 }
 
+var ansiEscapeSequenceRe = regexp.MustCompile("\x1b(?:\\[[0-9;?]*[ -/]*[@-~]|\\][^\x07\x1b]*(?:\x07|\x1b\\\\))")
+
+// sanitizeTableCell strips ANSI terminal escape sequences and replaces control
+// characters so untrusted Kubernetes messages/annotations cannot inject terminal
+// control sequences into CLI table output.
+func sanitizeTableCell(s string) string {
+	cleaned := ansiEscapeSequenceRe.ReplaceAllString(s, "")
+	var b strings.Builder
+	b.Grow(len(cleaned))
+	for _, r := range cleaned {
+		switch {
+		case r == '\x1b':
+			continue
+		case r == '\n' || r == '\r' || r == '\t':
+			b.WriteByte(' ')
+		case unicode.IsControl(r):
+			continue
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 func getTableRow(index int, columns ...string) []string {
 	row := make([]string, 0, len(columns)+1)
 	row = append(row, fmt.Sprintf("%d", index+1))
-	row = append(row, columns...)
+	for _, col := range columns {
+		row = append(row, sanitizeTableCell(col))
+	}
 	return row
 }
 
@@ -189,7 +217,7 @@ func formatOutputForNamespace(namespace string, resources map[string][]ResourceI
 		for _, info := range sortedResourceInfos(resources[resourceType]) {
 			row := getTableRow(index, resourceType, info.Name)
 			if opts.ShowReason {
-				row = append(row, info.Reason)
+				row = append(row, sanitizeTableCell(info.Reason))
 			}
 			_ = table.Append(row)
 			allEmpty = false
@@ -224,7 +252,7 @@ func formatOutputForResource(resource string, resources map[string][]ResourceInf
 		for _, info := range sortedResourceInfos(resources[ns]) {
 			row := getTableRow(index, ns, info.Name)
 			if opts.ShowReason {
-				row = append(row, info.Reason)
+				row = append(row, sanitizeTableCell(info.Reason))
 			}
 			_ = table.Append(row)
 			allEmpty = false
@@ -288,11 +316,11 @@ func getTableHeader(groupBy string, showReason bool) []string {
 func getTableRowResourceInfo(index int, resourceType string, resource ResourceInfo, showReason bool) []string {
 	row := []string{
 		fmt.Sprintf("%d", index+1),
-		resourceType,
-		resource.Name,
+		sanitizeTableCell(resourceType),
+		sanitizeTableCell(resource.Name),
 	}
 	if showReason {
-		row = append(row, resource.Reason)
+		row = append(row, sanitizeTableCell(resource.Reason))
 	}
 	return row
 }

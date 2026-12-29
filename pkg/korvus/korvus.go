@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	apiextensionsclientset "k8s.io/apiextensions-api/pkg/client/clientset/clientset"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -24,6 +25,9 @@ const (
 	DefaultKubeQPS float32 = 50
 	// DefaultKubeBurst is the default client-side burst limit for Kubernetes API requests.
 	DefaultKubeBurst int = 100
+	// DefaultKubeClientTimeout bounds Kubernetes API HTTP requests (including discovery calls
+	// that do not accept a context.Context) when no explicit timeout is configured.
+	DefaultKubeClientTimeout = 30 * time.Second
 )
 
 var ResourceKindList map[string]ResourceKind
@@ -73,6 +77,7 @@ type ClientOptions struct {
 	Kubeconfig string
 	QPS        float32
 	Burst      int
+	Timeout    time.Duration
 }
 
 // Clients bundles Kubernetes clients initialized from a single shared rest.Config.
@@ -321,6 +326,11 @@ func GetConfigWithOptions(opts ClientOptions) (*rest.Config, error) {
 		cfg.Burst = opts.Burst
 	} else if cfg.Burst == 0 {
 		cfg.Burst = DefaultKubeBurst
+	}
+	if opts.Timeout > 0 {
+		cfg.Timeout = opts.Timeout
+	} else if cfg.Timeout == 0 {
+		cfg.Timeout = DefaultKubeClientTimeout
 	}
 
 	return cfg, nil

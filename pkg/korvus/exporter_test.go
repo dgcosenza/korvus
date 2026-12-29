@@ -342,3 +342,73 @@ func TestGetUnusedResourcesSpecific(t *testing.T) {
 		t.Errorf("Expected configmap-1 in output, got %s", output)
 	}
 }
+
+func TestValidateExporterMetricsPath(t *testing.T) {
+	valid := map[string]string{
+		"":            "/metrics",
+		"metrics":     "/metrics",
+		"/custom":     "/custom",
+		"prom/metric": "/prom/metric",
+	}
+	for in, want := range valid {
+		got, err := ValidateExporterMetricsPath(in)
+		if err != nil {
+			t.Fatalf("ValidateExporterMetricsPath(%q) unexpected error: %v", in, err)
+		}
+		if got != want {
+			t.Fatalf("ValidateExporterMetricsPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	invalid := []string{
+		"/healthz",
+		"healthz",
+		"/readyz",
+		"/metrics/{id}",
+		"/metrics?foo=1",
+		"/metrics#frag",
+		"/metrics*",
+		"GET /metrics",
+		"/metrics\nInjected",
+	}
+	for _, in := range invalid {
+		if got, err := ValidateExporterMetricsPath(in); err == nil {
+			t.Fatalf("ValidateExporterMetricsPath(%q) = %q, expected error", in, got)
+		}
+	}
+}
+
+func TestRunExporterWithListenerExitsPromptlyOnServerError(t *testing.T) {
+	clientset := fake.NewClientset(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "default"}})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("failed to listen: %v", err)
+	}
+	// Close the listener before serving so server.Serve fails while ctx is still active.
+	_ = ln.Close()
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- runExporterWithListener(
+			context.Background(),
+			ln,
+			time.Minute,
+			5*time.Second,
+			&filters.Options{},
+			clientset,
+			nil,
+			nil,
+			common.Opts{GroupBy: "namespace", ExporterMetricsPath: "/metrics"},
+			[]string{"configmap"},
+		)
+	}()
+
+	select {
+	case err := <-errCh:
+		if err == nil {
+			t.Fatal("expected listener error, got nil")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("runExporterWithListener deadlocked after server.Serve error")
+	}
+}

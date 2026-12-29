@@ -1,11 +1,14 @@
 package korvus
 
 import (
+	"context"
 	"os"
 	"reflect"
 	"sort"
 	"testing"
+	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/discovery"
 	fakediscovery "k8s.io/client-go/discovery/fake"
@@ -340,5 +343,73 @@ func TestGetResourceKinds(t *testing.T) {
 				t.Errorf("Expected resource kinds %v, got %v", test.expectedKinds, kinds)
 			}
 		})
+	}
+}
+
+func TestClusterCacheLoaderPanicDoesNotPoisonSubsequentCallers(t *testing.T) {
+	ctx := WithClusterCache(context.Background(), NewClusterCache())
+	key := cacheKey{resource: "pods", namespace: "default"}
+
+	func() {
+		defer func() {
+			if r := recover(); r == nil {
+				t.Fatal("expected initial loader panic to propagate")
+			}
+		}()
+		_, _ = fetchCached(ctx, key, func() (*corev1.PodList, error) {
+			panic("simulated loader failure")
+		})
+	}()
+
+	// A second caller hitting the same cache key must receive an error, not a nil type-assertion panic.
+	_, err := fetchCached(ctx, key, func() (*corev1.PodList, error) {
+		return &corev1.PodList{}, nil
+	})
+	if err == nil {
+		t.Fatal("expected error from cache entry after loader panic, got nil")
+	}
+}
+
+func TestGetConfigWithOptionsAppliesBoundedTimeout(t *testing.T) {
+	dir := t.TempDir()
+	kubeconfigPath := dir + "/kubeconfig"
+	kubeconfigYAML := `apiVersion: v1
+kind: Config
+clusters:
+- cluster:
+    server: https://127.0.0.1:6443
+  name: test
+contexts:
+- context:
+    cluster: test
+    user: test
+  name: test
+current-context: test
+users:
+- name: test
+  user:
+    token: test-token
+`
+	if err := os.WriteFile(kubeconfigPath, []byte(kubeconfigYAML), 0o600); err != nil {
+		t.Fatalf("failed writing temp kubeconfig: %v", err)
+	}
+
+	defaultCfg, err := GetConfigWithOptions(ClientOptions{Kubeconfig: kubeconfigPath})
+	if err != nil {
+		t.Fatalf("GetConfigWithOptions default failed: %v", err)
+	}
+	if defaultCfg.Timeout != DefaultKubeClientTimeout {
+		t.Fatalf("expected default timeout %s, got %s", DefaultKubeClientTimeout, defaultCfg.Timeout)
+	}
+
+	customCfg, err := GetConfigWithOptions(ClientOptions{
+		Kubeconfig: kubeconfigPath,
+		Timeout:    45 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("GetConfigWithOptions custom failed: %v", err)
+	}
+	if customCfg.Timeout != 45*time.Second {
+		t.Fatalf("expected custom timeout 45s, got %s", customCfg.Timeout)
 	}
 }

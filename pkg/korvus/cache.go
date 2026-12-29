@@ -2,6 +2,8 @@ package korvus
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 
@@ -123,7 +125,14 @@ func fetchCached[T any](ctx context.Context, key cacheKey, loader func() (T, err
 	entry.once.Do(func() {
 		loaded = true
 		cache.misses.Add(1)
+		completed := false
+		defer func() {
+			if !completed {
+				entry.err = errors.New("cluster cache loader panicked")
+			}
+		}()
 		entry.value, entry.err = loader()
+		completed = true
 	})
 	if !loaded {
 		cache.hits.Add(1)
@@ -133,7 +142,12 @@ func fetchCached[T any](ctx context.Context, key cacheKey, loader func() (T, err
 		var zero T
 		return zero, entry.err
 	}
-	return entry.value.(T), nil
+	val, ok := entry.value.(T)
+	if !ok {
+		var zero T
+		return zero, fmt.Errorf("cluster cache type mismatch for %s", key.resource)
+	}
+	return val, nil
 }
 
 func listNamespaces(ctx context.Context, clientset kubernetes.Interface) (*corev1.NamespaceList, error) {
