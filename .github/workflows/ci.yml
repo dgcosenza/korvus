@@ -40,9 +40,12 @@ jobs:
       - name: Run race-enabled unit tests
         run: make test-race
 
+      - name: Run fuzz smoke test
+        run: go test -fuzz=FuzzOptionsCompile -fuzztime=5s ./pkg/filters
+
       - name: Run govulncheck
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           make vulncheck
 
       - name: Validate exception JSON sorting and deduplication
